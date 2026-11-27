@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
 
-struct Entry {
+pub(crate) struct Entry {
     id: u64,
     amount: i64,
     created_at: DateTime<Utc>,

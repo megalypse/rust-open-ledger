@@ -5,4 +5,5 @@ pub(crate) struct User {
     name: String,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
+    deleted_at: Option<DateTime<Utc>>,
 }
