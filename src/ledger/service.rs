@@ -1,44 +1,61 @@
-use crate::{common::BalanceType, statement};
+use crate::statement;
 use crate::transaction::{self, Transaction, TransactionType};
-use crate::source::{self, Source};
+use crate::source::{self};
+use crate::entry::{self};
 
 struct Service<
     TransactionRepository: transaction::Repository,
     StatementRepository: statement::Repository,
-    SourceRepository: source::Repository
+    SourceRepository: source::Repository,
+    EntryRepository: entry::Repository
 > {
     repo_transaction: TransactionRepository,
     repo_statement: StatementRepository,
-    repo_source: SourceRepository
+    repo_source: SourceRepository,
+    repo_entry: EntryRepository
 }
 
 impl<
     TransactionRepository: transaction::Repository,
     StatementRepository: statement::Repository,
-    SourceRepository: source::Repository
-> Service<TransactionRepository, StatementRepository, SourceRepository> {
+    SourceRepository: source::Repository,
+    EntryRepository: entry::Repository
+> Service<
+    TransactionRepository, 
+    StatementRepository, 
+    SourceRepository,
+    EntryRepository
+> {
     fn new(
-        repository_transaction: TransactionRepository,
-        repository_statement: StatementRepository,
-        repository_source: SourceRepository
+        repo_transaction: TransactionRepository,
+        repo_statement: StatementRepository,
+        repo_source: SourceRepository,
+        repo_entry: EntryRepository
     ) -> Self {
         Self {
-            repo_transaction: repository_transaction,
-            repo_statement: repository_statement,
-            repo_source: repository_source
+            repo_transaction,
+            repo_statement,
+            repo_source,
+            repo_entry
         }
     }
 
     pub fn new_transaction(&self, mut transaction: Transaction) -> Result<Transaction, &'static str> {
+        let statement = self.repo_statement.get_latest_open_statement()?;
+
         let is_allowed = self.is_transaction_allowed(&transaction)?;
         if !is_allowed {
             return Err("transaction not allowed")
         }
         
-        let statement = self.repo_statement.get_latest_open_statement()?;
         transaction.statement_id = statement.id;
+        let mut transaction = self.repo_transaction.save(transaction)?;
 
-        let transaction = self.repo_transaction.save(transaction)?;
+        for elem in &mut transaction.entries {
+            elem.transaction_id = transaction.id
+        }
+
+        self.repo_entry.save_entries(&transaction.entries)?;
 
         Ok(transaction)
     }
