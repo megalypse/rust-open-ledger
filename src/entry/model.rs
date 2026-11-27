@@ -1,10 +1,10 @@
 use chrono::{DateTime, Utc};
 
-pub(crate) struct Entry {
-    id: u64,
-    amount: i64,
-    created_at: DateTime<Utc>,
+pub struct Entry {
+    pub id: u64,
+    pub amount: i64,
+    pub created_at: DateTime<Utc>,
 
-    user_id: u64,
-    transaction_id: u64,
+    pub user_id: u64,
+    pub transaction_id: u64,
 }

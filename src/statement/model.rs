@@ -1,9 +1,9 @@
 use chrono::{DateTime, Utc};
 
-struct Statement {
-    id: u64,
-    closes_at: DateTime<Utc>,
-    overdue_at: DateTime<Utc>,
+pub(crate) struct Model {
+    pub id: u64,
+    pub closes_at: DateTime<Utc>,
+    pub overdue_at: DateTime<Utc>,
 
-    user_id: u64,
+    pub user_id: u64,
 }

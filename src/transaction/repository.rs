@@ -1,5 +1,5 @@
-use crate::transaction::model::Transaction;
+use crate::transaction::transaction::Transaction;
 
-pub(crate) trait Repository {
-    fn save(&self) -> Result<Transaction, &'static str>;
+pub trait Repository {
+    fn save(&self, transaction: Transaction) -> Result<Transaction, &'static str>;
 }
