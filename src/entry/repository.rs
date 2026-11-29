@@ -1,5 +1,5 @@
-use crate::entry::Entry;
+use crate::{common::errors::ErrorBase, entry::Entry};
 
 pub trait Repository {
-    fn save_entries(&self, entries: &[Entry]) -> Result<Vec<Entry>, &'static str>;
+    fn save_entries(&self, entries: &[Entry]) -> Result<Vec<Entry>, ErrorBase>;
 }
