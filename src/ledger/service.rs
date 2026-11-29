@@ -1,5 +1,3 @@
-use std::ops::Sub;
-
 use uuid::Uuid;
 
 use crate::common::errors::{self, ErrorBase};
@@ -55,7 +53,7 @@ impl<
         // Here, statements already come ordered by closes_at ASC, meaning that each transaction installment is
         // being assigned progressively upwards to their own respective statements starting from the closest
         // open statement.
-        // 
+        //
         // Thanks to `get_or_create_statements_open_asc`, transactions.len() == statements.len() is always true. This
         // method will create any missing statements if necessary.
         for i in 0..transactions.len() {
@@ -72,33 +70,34 @@ impl<
 
         let transactions = self.repo_transaction.save_transactions(transactions)?;
 
-        let entries: Vec<Entry> = transactions.into_iter().flat_map(|trx| {
-            trx.entries.into_iter().map(move |mut entry| {
-                entry.id = trx.id;
-                entry
+        let entries: Vec<Entry> = transactions
+            .into_iter()
+            .flat_map(|trx| {
+                trx.entries.into_iter().map(move |mut entry| {
+                    entry.id = trx.id;
+                    entry
+                })
             })
-        }).collect();
-        
-        self.repo_entry.save_entries(&entries)?;
-        
-        Ok(())
+            .collect();
+
+        self.repo_entry.save_entries(&entries)
     }
 
-    pub fn new_transaction(&self, mut transaction: Transaction) -> Result<Transaction, ErrorBase> {
+    pub fn new_transaction(&self, mut transaction: Transaction) -> Result<(), ErrorBase> {
         let statement = self.repo_statement.get_latest_open_statement()?;
 
         self.is_transaction_allowed(&transaction)?;
 
         transaction.statement_id = statement.id;
+        transaction.reference_id = Uuid::new_v4().to_string();
+
         let mut transaction = self.repo_transaction.save(transaction)?;
 
         for elem in &mut transaction.entries {
             elem.transaction_id = transaction.id
         }
 
-        self.repo_entry.save_entries(&transaction.entries)?;
-
-        Ok(transaction)
+        self.repo_entry.save_entries(&transaction.entries)
     }
 
     fn is_transaction_allowed(&self, transaction: &Transaction) -> Result<(), ErrorBase> {
@@ -110,6 +109,7 @@ impl<
         let ok = self
             .repo_source
             .has_balance(entry_from.amount, &transaction.transaction_type)?;
+
         if !ok {
             return Err(ErrorBase::NotEnoughBalance);
         }
@@ -117,7 +117,7 @@ impl<
         Ok(())
     }
 
-    pub fn are_transactions_allowed(&self, transactions: &[Transaction]) -> Result<(), ErrorBase> {
+    fn are_transactions_allowed(&self, transactions: &[Transaction]) -> Result<(), ErrorBase> {
         let sample_trx = transactions
             .get(0)
             .ok_or_else(|| ErrorBase::TransactionsNotFound)?;
@@ -134,6 +134,7 @@ impl<
         let is_allowed = self
             .repo_source
             .has_balance(total_amount, &sample_trx.transaction_type)?;
+
         if !is_allowed {
             return Err(ErrorBase::NotEnoughBalance);
         }
