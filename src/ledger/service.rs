@@ -55,6 +55,9 @@ impl<
         // Here, statements already come ordered by closes_at ASC, meaning that each transaction installment is
         // being assigned progressively upwards to their own respective statements starting from the closest
         // open statement.
+        // 
+        // Thanks to `get_or_create_statements_open_asc`, transactions.len() == statements.len() is always true. This
+        // method will create any missing statements if necessary.
         for i in 0..transactions.len() {
             let trx = transactions
                 .get_mut(i)
