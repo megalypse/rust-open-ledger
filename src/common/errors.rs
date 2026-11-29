@@ -9,5 +9,11 @@ pub enum ErrorBase {
     TransactionNoEntry(u64),
 
     #[error("not enough balance")]
-    NotEnoughBalance
+    NotEnoughBalance,
+
+    #[error("no statement found for transaction {0}")]
+    NoStatementForTransaction(u64),
+
+    #[error("failed at assigning transaction statement date")]
+    TransactionStatementAssignSubDays,
 }
