@@ -69,19 +69,14 @@ impl<
 
         let transactions = self.repo_transaction.save_transactions(transactions)?;
 
-        let mut entries: Vec<Entry> = Vec::new();
-        for mut trx in transactions {
-            if trx.entries.len() < 2 {
-                return Err(ErrorBase::TransactionNoEntry(trx.id))
-            }
-            
-            for entry in &mut trx.entries {
-                entry.transaction_id = trx.id;
-                entries.push(entry.clone());
-            }
-        }
+        let entries: Vec<Entry> = transactions.into_iter().flat_map(|trx| {
+            trx.entries.into_iter().map(move |mut entry| {
+                entry.id = trx.id;
+                entry
+            })
+        }).collect();
         
-        self.repo_entry.save_entries(entries.as_slice())?;
+        self.repo_entry.save_entries(&entries)?;
         
         Ok(())
     }
