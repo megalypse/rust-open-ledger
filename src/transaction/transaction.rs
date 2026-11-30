@@ -15,6 +15,6 @@ pub struct Transaction {
     pub created_at: DateTime<Utc>,
 
     pub statement_id: u64,
-    pub original_transaction: u64,
+    pub original_transaction: Option<u64>,
     pub entries: Vec<Entry>
 }

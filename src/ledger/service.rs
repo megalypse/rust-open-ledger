@@ -3,7 +3,7 @@ use std::ops::Neg;
 use chrono::{Utc};
 use uuid::Uuid;
 
-use crate::common::errors::{self, ErrorBase};
+use crate::common::errors::{ErrorBase};
 use crate::entry::{self, Entry};
 use crate::source::{self};
 use crate::statement;
@@ -26,7 +26,12 @@ impl<
     StatementRepository: statement::Repository,
     SourceRepository: source::Repository,
     EntryRepository: entry::Repository,
-> Service<TransactionRepository, StatementRepository, SourceRepository, EntryRepository>
+> Service<
+    TransactionRepository, 
+    StatementRepository, 
+    SourceRepository, 
+    EntryRepository
+>
 {
     pub fn new(
         repo_transaction: TransactionRepository,
@@ -42,11 +47,15 @@ impl<
         }
     }
 
-    pub fn cancel_uncommited_transaction(&self, transaction_id: u64) -> Result<(), ErrorBase> {
+    // Transactions are allowed to be cancelled only when it's not been commited yet, aka,
+    // its respective statement's still open.
+    pub fn cancel_transaction(&self, transaction_id: u64) -> Result<(), ErrorBase> {
         let mut original_transaction = self.repo_transaction.get_uncommited_by_id(transaction_id)?;
 
         original_transaction.from_to.reverse();
-        original_transaction.entries = original_transaction.entries.into_iter().map(move |mut entry| {
+        original_transaction.entries = original_transaction.entries
+            .into_iter()
+            .map(move |mut entry| {
             entry.amount = entry.amount.neg();
 
             entry
@@ -61,11 +70,11 @@ impl<
             from_to: original_transaction.from_to,
             created_at: Utc::now(),
             statement_id: original_transaction.statement_id,
-            original_transaction: original_transaction.id,
+            original_transaction: Some(original_transaction.id),
             entries: original_transaction.entries,
         };
 
-        self.new_transaction(transaction)
+        self.save_transaction_and_entries(transaction)
     }
 
     pub fn new_transaction_installment(
@@ -118,7 +127,12 @@ impl<
         self.is_transaction_allowed(&transaction)?;
 
         transaction.statement_id = statement.id;
+        transaction.reference_id = Uuid::new_v4().to_string();
 
+        self.save_transaction_and_entries(transaction)
+    }
+
+    fn save_transaction_and_entries(&self, transaction: Transaction) -> Result<(), ErrorBase> {
         let mut transaction = self.repo_transaction.save(transaction)?;
 
         for elem in &mut transaction.entries {
