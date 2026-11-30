@@ -1,3 +1,6 @@
+use std::ops::Neg;
+
+use chrono::{Utc};
 use uuid::Uuid;
 
 use crate::common::errors::{self, ErrorBase};
@@ -6,7 +9,7 @@ use crate::source::{self};
 use crate::statement;
 use crate::transaction::{self, Transaction};
 
-struct Service<
+pub struct Service<
     TransactionRepository: transaction::Repository,
     StatementRepository: statement::Repository,
     SourceRepository: source::Repository,
@@ -25,7 +28,7 @@ impl<
     EntryRepository: entry::Repository,
 > Service<TransactionRepository, StatementRepository, SourceRepository, EntryRepository>
 {
-    fn new(
+    pub fn new(
         repo_transaction: TransactionRepository,
         repo_statement: StatementRepository,
         repo_source: SourceRepository,
@@ -37,6 +40,32 @@ impl<
             repo_source,
             repo_entry,
         }
+    }
+
+    pub fn cancel_uncommited_transaction(&self, transaction_id: u64) -> Result<(), ErrorBase> {
+        let mut original_transaction = self.repo_transaction.get_uncommited_by_id(transaction_id)?;
+
+        original_transaction.from_to.reverse();
+        original_transaction.entries = original_transaction.entries.into_iter().map(move |mut entry| {
+            entry.amount = entry.amount.neg();
+
+            entry
+        }).collect();
+        
+        let transaction = Transaction{
+            id: 0,
+            reference_id: original_transaction.reference_id,
+            balance_type: original_transaction.balance_type,
+            transaction_type: transaction::TransactionType::Cancel,
+            source: original_transaction.source,
+            from_to: original_transaction.from_to,
+            created_at: Utc::now(),
+            statement_id: original_transaction.statement_id,
+            original_transaction: original_transaction.id,
+            entries: original_transaction.entries,
+        };
+
+        self.new_transaction(transaction)
     }
 
     pub fn new_transaction_installment(
@@ -89,7 +118,6 @@ impl<
         self.is_transaction_allowed(&transaction)?;
 
         transaction.statement_id = statement.id;
-        transaction.reference_id = Uuid::new_v4().to_string();
 
         let mut transaction = self.repo_transaction.save(transaction)?;
 
@@ -108,7 +136,7 @@ impl<
 
         let ok = self
             .repo_source
-            .has_balance(entry_from.amount, &transaction.transaction_type)?;
+            .has_balance(entry_from.amount, &transaction.balance_type)?;
 
         if !ok {
             return Err(ErrorBase::NotEnoughBalance);
@@ -133,7 +161,7 @@ impl<
 
         let is_allowed = self
             .repo_source
-            .has_balance(total_amount, &sample_trx.transaction_type)?;
+            .has_balance(total_amount, &sample_trx.balance_type)?;
 
         if !is_allowed {
             return Err(ErrorBase::NotEnoughBalance);

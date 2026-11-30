@@ -16,4 +16,7 @@ pub enum ErrorBase {
 
     #[error("failed at assigning transaction statement date")]
     TransactionStatementAssignSubDays,
+
+    #[error("transaction {0} is already commited, cannot cancel")]
+    TransactionAlreadyCommited(u64)
 }

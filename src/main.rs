@@ -3,8 +3,8 @@ mod user;
 mod transaction;
 mod statement;
 mod ledger;
-mod source;
 mod common;
+mod source;
 
 fn main() {
     println!("Hello, world!");
