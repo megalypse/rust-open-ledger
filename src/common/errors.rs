@@ -1,7 +1,7 @@
 use thiserror::Error;
 
 #[derive(Debug, Error)]
-pub enum ErrorBase {
+pub enum Error {
     #[error("no transactions found")]
     TransactionsNotFound,
     
@@ -17,6 +17,9 @@ pub enum ErrorBase {
     #[error("failed at assigning transaction statement date")]
     TransactionStatementAssignSubDays,
 
-    #[error("transaction {0} is already commited, cannot cancel")]
-    TransactionAlreadyCommited(u64)
+    #[error("transaction {0} is already closed, cannot cancel")]
+    TransactionAlreadyClosed(u64),
+
+    #[error("an installment is already closed, cannot cancel")]
+    InstallmentAlreadyClosed,
 }

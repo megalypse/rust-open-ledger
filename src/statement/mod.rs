@@ -1,4 +1,5 @@
 mod model;
 mod repository;
 
-pub(crate) use repository::Repository;
+pub use repository::Repository;
+pub use model::Statement;

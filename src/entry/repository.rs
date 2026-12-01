@@ -1,5 +1,5 @@
-use crate::{common::errors::ErrorBase, entry::Entry};
+use crate::{common::errors::Error, entry::Entry};
 
 pub trait Repository {
-    fn save_entries(&self, entries: &[Entry]) -> Result<(), ErrorBase>;
+    fn save_entries(&self, entries: &[Entry]) -> Result<(), Error>;
 }

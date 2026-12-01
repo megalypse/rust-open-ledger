@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
 
-pub(crate) struct Statement {
+pub struct Statement {
     pub id: u64,
     pub end_balance: i64,
     pub closes_at: DateTime<Utc>,
