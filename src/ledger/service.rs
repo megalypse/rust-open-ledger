@@ -73,7 +73,7 @@ impl<
             .update_transactions_status_by_sample_id(transaction_id, TransactionStatus::Canceled)
     }
 
-    /// `cancel_all_installments` uses `transaction_id` to find all installments' respective statements
+    /// `reverse_all_installments` uses `transaction_id` to find all installments' respective statements
     /// and check if any is already closed. Closed transactions will be `reversed`, and open transactions
     /// will be `cancelled`.
     ///
@@ -110,25 +110,28 @@ impl<
             .filter(|trx| matches!(trx.transaction_status, TransactionStatus::Reversed))
             .collect();
 
-        self.save_reverse_transactions(reversed)
+        self.save_reversal_transactions(reversed)
     }
 
     /// `save_reverse_transactions` does not perform any operations on the original transactions.
     /// It uses the original transactions data to create their counter balance transactions and
     /// respective entries.
-    pub fn save_reverse_transactions(&self, transactions: Vec<Transaction>) -> Result<(), Error> {
+    pub fn save_reversal_transactions(&self, transactions: Vec<Transaction>) -> Result<(), Error> {
+        let statement = self.repo_statement.get_latest_open_statement()?;
         let counter_balance_transactions: Vec<Transaction> = transactions.into_iter()
             .map(|mut trx| {
                 trx.original_transaction = Some(trx.id);
                 trx.from_to.reverse();
                 trx.reference_id = Uuid::new_v4().to_string();
-                trx.transaction_type = transaction::TransactionType::Reverse;
+                trx.transaction_type = TransactionType::Reverse;
                 trx.transaction_status = TransactionStatus::Ok;
+                trx.statement_id = statement.id;
 
                 trx
             }).collect();
 
         let counter_balance_transactions = self.repo_transaction.save_transactions(&counter_balance_transactions)?;
+        
         let entries: Vec<Entry> = counter_balance_transactions.into_iter()
             .flat_map(|trx| {
                 trx.entries.into_iter()
