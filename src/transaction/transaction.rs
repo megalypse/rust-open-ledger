@@ -15,7 +15,7 @@ pub struct Transaction {
     pub source: Source,
     pub from_to: Vec<u64>,
     pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    pub updated_at: Option<DateTime<Utc>>,
 
     pub statement_id: u64,
     pub statement: Option<Statement>,

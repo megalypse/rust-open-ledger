@@ -7,7 +7,7 @@ use crate::common::errors::Error;
 use crate::entry::{self, Entry};
 use crate::source::{self};
 use crate::statement;
-use crate::transaction::{self, Transaction, TransactionStatus};
+use crate::transaction::{self, Transaction, TransactionStatus, TransactionType};
 
 pub struct Service<
     TransactionRepository: transaction::Repository,
@@ -42,7 +42,7 @@ impl<
         }
     }
 
-    // Transactions are allowed to be cancelled only when it's not been commited yet, aka,
+    // A transaction is allowed to be cancelled only when it's not been commited yet, aka,
     // its respective statement's still open.
     pub fn cancel_transaction(&self, transaction_id: u64) -> Result<(), Error> {
         self.repo_transaction.get_uncommited_by_id(transaction_id)?;
@@ -87,24 +87,62 @@ impl<
             .get_transaction_chain_by_sample_id(transaction_id, true)?;
 
         let now = Utc::now();
-        let transactions = (transactions
-            .into_iter()
+        let mut all_trx: Vec<Transaction> = Vec::new();
+
+        for mut trx in transactions {
+            let statement = trx.statement.as_ref().ok_or(Error::NoStatementForTransaction(trx.id))?;
+
+            match statement.created_at > now {
+                true => {
+                    trx.transaction_status = TransactionStatus::Canceled;
+                    all_trx.push(trx);
+                },
+                false => {
+                    trx.transaction_status = TransactionStatus::Reversed;
+                    all_trx.push(trx);
+                }
+            }
+        }
+
+        self.repo_transaction.update_transactions_status(&all_trx)?;
+
+        let reversed: Vec<Transaction> = all_trx.into_iter()
+            .filter(|trx| matches!(trx.transaction_status, TransactionStatus::Reversed))
+            .collect();
+
+        self.save_reverse_transactions(reversed)
+    }
+
+    /// `save_reverse_transactions` does not perform any operations on the original transactions.
+    /// It uses the original transactions data to create their counter balance transactions and
+    /// respective entries.
+    pub fn save_reverse_transactions(&self, transactions: Vec<Transaction>) -> Result<(), Error> {
+        let counter_balance_transactions: Vec<Transaction> = transactions.into_iter()
             .map(|mut trx| {
-                let statement = trx
-                    .statement
-                    .as_ref()
-                    .ok_or(Error::NoStatementForTransaction(trx.id))?;
+                trx.original_transaction = Some(trx.id);
+                trx.from_to.reverse();
+                trx.reference_id = Uuid::new_v4().to_string();
+                trx.transaction_type = transaction::TransactionType::Reverse;
+                trx.transaction_status = TransactionStatus::Ok;
 
-                trx.transaction_status = match statement.created_at > now {
-                    true => TransactionStatus::Canceled,
-                    false => TransactionStatus::Reversed,
-                };
+                trx
+            }).collect();
 
-                Ok(trx)
+        let counter_balance_transactions = self.repo_transaction.save_transactions(&counter_balance_transactions)?;
+        let entries: Vec<Entry> = counter_balance_transactions.into_iter()
+            .flat_map(|trx| {
+                trx.entries.into_iter()
+                    .map(move |mut entry| {
+                        entry.transaction_id = trx.id;
+                        entry.amount = entry.amount.neg();
+                        
+                        entry
+                    })
+                    .collect::<Vec<Entry>>()
             })
-            .collect::<Result<Vec<Transaction>, Error>>())?;
+            .collect();
 
-        self.repo_transaction.update_transactions_status(&transactions)
+        self.repo_entry.save_entries(&entries)
     }
 
     pub fn new_transaction_installment(
