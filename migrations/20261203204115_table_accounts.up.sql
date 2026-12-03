@@ -5,5 +5,6 @@ CREATE TABLE accounts (
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ,
     deleted_at TIMESTAMPTZ,
-    user_id REFERENCES users (id),
+    
+    user_id UUID REFERENCES users (id),
 );

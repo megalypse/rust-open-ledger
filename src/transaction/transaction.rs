@@ -14,6 +14,8 @@ pub struct Transaction {
 
     pub source: Account,
     pub from_to: Vec<u64>,
+    pub from: String,
+    pub to: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: Option<DateTime<Utc>>,
 
