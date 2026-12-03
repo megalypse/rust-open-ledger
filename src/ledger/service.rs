@@ -90,7 +90,7 @@ impl<
         let mut all_trx: Vec<Transaction> = Vec::new();
 
         for mut trx in transactions {
-            let statement = trx.statement.as_ref().ok_or(Error::NoStatementForTransaction(trx.id))?;
+            let statement = trx.statement.as_ref().ok_or(Error::NoStatementForTransaction(trx.id.to_string()))?;
 
             match statement.created_at > now {
                 true => {
@@ -120,12 +120,12 @@ impl<
         let statement = self.repo_statement.get_latest_open_statement()?;
         let counter_balance_transactions: Vec<Transaction> = transactions.into_iter()
             .map(|mut trx| {
-                trx.original_transaction = Some(trx.id);
+                trx.original_transaction = Some(trx.id.to_string());
                 trx.from_to.reverse();
                 trx.reference_id = Uuid::new_v4().to_string();
                 trx.transaction_type = TransactionType::Reverse;
                 trx.transaction_status = TransactionStatus::Ok;
-                trx.statement_id = statement.id;
+                trx.statement_id = statement.id.to_string();
 
                 trx
             }).collect();
@@ -136,7 +136,7 @@ impl<
             .flat_map(|trx| {
                 trx.entries.into_iter()
                     .map(move |mut entry| {
-                        entry.transaction_id = trx.id;
+                        entry.transaction_id = trx.id.to_string();
                         entry.amount = entry.amount.neg();
                         
                         entry
@@ -171,9 +171,9 @@ impl<
                 .ok_or_else(|| Error::TransactionsNotFound)?;
             let statement = statements
                 .get(i)
-                .ok_or_else(|| Error::NoStatementForTransaction(trx.id))?;
+                .ok_or_else(|| Error::NoStatementForTransaction(trx.id.to_string()))?;
 
-            trx.statement_id = statement.id;
+            trx.statement_id = statement.id.to_string();
             trx.reference_id = reference_id.to_string();
         }
 
@@ -190,7 +190,7 @@ impl<
             .into_iter()
             .flat_map(|trx| {
                 trx.entries.into_iter().map(move |mut entry| {
-                    entry.transaction_id = trx.id;
+                    entry.transaction_id = trx.id.to_string();
                     entry
                 })
             })
@@ -214,7 +214,7 @@ impl<
         let mut transaction = self.repo_transaction.save(transaction)?;
 
         for elem in &mut transaction.entries {
-            elem.transaction_id = transaction.id
+            elem.transaction_id = transaction.id.to_string();
         }
 
         self.repo_entry.save_entries(&transaction.entries)
@@ -224,7 +224,7 @@ impl<
         let entry_from = transaction
             .entries
             .get(0)
-            .ok_or_else(|| Error::TransactionNoEntry(transaction.id))?;
+            .ok_or_else(|| Error::TransactionNoEntry(transaction.id.to_string()))?;
 
         let ok = self
             .repo_source
@@ -247,7 +247,7 @@ impl<
             let entry = trx
                 .entries
                 .get(0)
-                .ok_or_else(|| Error::TransactionNoEntry(trx.id))?;
+                .ok_or_else(|| Error::TransactionNoEntry(trx.id.to_string()))?;
             total_amount += entry.amount
         }
 

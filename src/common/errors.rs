@@ -6,19 +6,19 @@ pub enum Error {
     TransactionsNotFound,
     
     #[error("transaction {0} contains no entries")]
-    TransactionNoEntry(u64),
+    TransactionNoEntry(String),
 
     #[error("not enough balance")]
     NotEnoughBalance,
 
     #[error("no statement found for transaction {0}")]
-    NoStatementForTransaction(u64),
+    NoStatementForTransaction(String),
 
     #[error("failed at assigning transaction statement date")]
     TransactionStatementAssignSubDays,
 
     #[error("transaction {0} is already closed, cannot cancel")]
-    TransactionAlreadyClosed(u64),
+    TransactionAlreadyClosed(String),
 
     #[error("an installment is already closed, cannot cancel")]
     InstallmentAlreadyClosed,
