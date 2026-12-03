@@ -5,14 +5,14 @@ use uuid::Uuid;
 
 use crate::common::errors::Error;
 use crate::entry::{self, Entry};
-use crate::source::{self};
+use crate::account::{self};
 use crate::statement;
 use crate::transaction::{self, Transaction, TransactionStatus, TransactionType};
 
 pub struct Service<
     TransactionRepository: transaction::Repository,
     StatementRepository: statement::Repository,
-    SourceRepository: source::Repository,
+    SourceRepository: account::Repository,
     EntryRepository: entry::Repository,
 > {
     repo_transaction: TransactionRepository,
@@ -24,7 +24,7 @@ pub struct Service<
 impl<
     TransactionRepository: transaction::Repository,
     StatementRepository: statement::Repository,
-    SourceRepository: source::Repository,
+    SourceRepository: account::Repository,
     EntryRepository: entry::Repository,
 > Service<TransactionRepository, StatementRepository, SourceRepository, EntryRepository>
 {
