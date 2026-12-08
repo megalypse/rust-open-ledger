@@ -1,6 +1,6 @@
 -- Add up migration script here
 CREATE TABLE accounts (
-    id UUID PRIMARY KEY,
+    id TEXT PRIMARY KEY,
     balance BIGINT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ,

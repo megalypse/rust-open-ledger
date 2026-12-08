@@ -22,4 +22,7 @@ pub enum Error {
 
     #[error("an installment is already closed, cannot cancel")]
     InstallmentAlreadyClosed,
+
+    #[error("error querying database: {0}")]
+    PgError(String)
 }
