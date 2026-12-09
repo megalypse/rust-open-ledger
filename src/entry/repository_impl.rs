@@ -9,6 +9,10 @@ pub struct RepositoryImpl {
 
 impl Repository for RepositoryImpl {
     async fn save_entries(&self, entries: &[Entry]) -> Result<(), Error> {
+        if entries.is_empty() {
+            return Ok(())
+        }
+        
         let mut query = sqlx::QueryBuilder::<Postgres>::new("
             INSERT INTO entries(id, amount, currency, user_id, transaction_id) 
             ");
