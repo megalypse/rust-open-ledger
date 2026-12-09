@@ -125,7 +125,7 @@ impl<
                 trx.reference_id = Uuid::new_v4().to_string();
                 trx.transaction_type = TransactionType::Reverse;
                 trx.transaction_status = TransactionStatus::Ok;
-                trx.statement_id = statement.id.to_string();
+                trx.statement_id = statement.id;
 
                 trx
             }).collect();
@@ -136,7 +136,7 @@ impl<
             .flat_map(|trx| {
                 trx.entries.into_iter()
                     .map(move |mut entry| {
-                        entry.transaction_id = trx.id.to_string();
+                        entry.transaction_id = trx.id;
                         entry.amount = entry.amount.neg();
                         
                         entry
@@ -148,11 +148,11 @@ impl<
         self.repo_entry.save_entries(&entries)
     }
 
-    pub fn new_transaction_installment(
+    pub async fn new_transaction_installment(
         &self,
         transactions: &mut [Transaction],
     ) -> Result<(), Error> {
-        self.are_transactions_allowed(&transactions)?;
+        self.are_transactions_allowed(&transactions).await?;
 
         let statements = self
             .repo_statement
@@ -173,7 +173,7 @@ impl<
                 .get(i)
                 .ok_or_else(|| Error::NoStatementForTransaction(trx.id.to_string()))?;
 
-            trx.statement_id = statement.id.to_string();
+            trx.statement_id = statement.id;
             trx.reference_id = reference_id.to_string();
         }
 
@@ -190,7 +190,7 @@ impl<
             .into_iter()
             .flat_map(|trx| {
                 trx.entries.into_iter().map(move |mut entry| {
-                    entry.transaction_id = trx.id.to_string();
+                    entry.transaction_id = trx.id;
                     entry
                 })
             })
@@ -199,10 +199,10 @@ impl<
         self.repo_entry.save_entries(&entries)
     }
 
-    pub fn new_transaction(&self, mut transaction: Transaction) -> Result<(), Error> {
+    pub async fn new_transaction(&self, mut transaction: Transaction) -> Result<(), Error> {
         let statement = self.repo_statement.get_latest_open_statement()?;
 
-        self.is_transaction_allowed(&transaction)?;
+        self.is_transaction_allowed(&transaction).await?;
 
         transaction.statement_id = statement.id;
         transaction.reference_id = Uuid::new_v4().to_string();
@@ -214,30 +214,26 @@ impl<
         let mut transaction = self.repo_transaction.save(transaction)?;
 
         for elem in &mut transaction.entries {
-            elem.transaction_id = transaction.id.to_string();
+            elem.transaction_id = transaction.id;
         }
 
         self.repo_entry.save_entries(&transaction.entries)
     }
 
-    fn is_transaction_allowed(&self, transaction: &Transaction) -> Result<(), Error> {
+    async fn is_transaction_allowed(&self, transaction: &Transaction) -> Result<(), Error> {
         let entry_from = transaction
             .entries
             .get(0)
             .ok_or_else(|| Error::TransactionNoEntry(transaction.id.to_string()))?;
 
-        let ok = self
+        self
             .repo_source
-            .has_balance(entry_from.amount, &transaction.balance_type)?;
-
-        if !ok {
-            return Err(Error::NotEnoughBalance);
-        }
+            .has_balance(String::from("account_slug"), entry_from.amount).await?;
 
         Ok(())
     }
 
-    fn are_transactions_allowed(&self, transactions: &[Transaction]) -> Result<(), Error> {
+    async fn are_transactions_allowed(&self, transactions: &[Transaction]) -> Result<(), Error> {
         let sample_trx = transactions
             .get(0)
             .ok_or_else(|| Error::TransactionsNotFound)?;
@@ -251,13 +247,9 @@ impl<
             total_amount += entry.amount
         }
 
-        let is_allowed = self
+        self
             .repo_source
-            .has_balance(total_amount, &sample_trx.balance_type)?;
-
-        if !is_allowed {
-            return Err(Error::NotEnoughBalance);
-        }
+            .has_balance(String::from("account_slug"), total_amount).await?;
 
         Ok(())
     }
