@@ -1,14 +1,16 @@
-use sqlx::Postgres;
+use sqlx::{Pool, Postgres};
 
 use crate::entry::{Entry, Repository};
 use crate::common::errors::Error;
 
-pub struct RepositoryImpl {}
+pub struct RepositoryImpl {
+    pool: Pool<Postgres>
+}
 
 impl Repository for RepositoryImpl {
     async fn save_entries(&self, entries: &[Entry]) -> Result<(), Error> {
         let mut query = sqlx::QueryBuilder::<Postgres>::new("
-            INSERT INTO entries(id, amount, currency, user_id, transaction_id) VALUES
+            INSERT INTO entries(id, amount, currency, user_id, transaction_id) 
             ");
 
         query.push_values(entries.into_iter(), |mut q, entry| {
@@ -18,6 +20,14 @@ impl Repository for RepositoryImpl {
             q.push_bind(entry.user_id.to_string());
             q.push_bind(entry.transaction_id.to_string());
         });
+
+        let result = query.build()
+            .execute(&self.pool)
+            .await;
+
+        if let Err(msg) = result {
+            return Err(Error::PgError(msg.to_string()))
+        }
         
         Ok(())
     }
